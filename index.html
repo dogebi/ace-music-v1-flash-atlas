@@ -1,0 +1,38 @@
+<!doctype html>
+<!-- ACE Music Flash의 생성 흐름과 가중치를 탐색하는 아틀라스 -->
+<html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>ACE Music V1 Flash · Atlas</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0b1118;color:#e6edf5;font:16px/1.65 system-ui,sans-serif}header,main,footer{max-width:1200px;margin:auto;padding:24px}header{display:flex;justify-content:space-between;border-bottom:1px solid #32434b}a,b,output{color:#8ee5b8}small,label{color:#adbecb}h1{font-size:clamp(40px,8vw,84px);line-height:1;margin:20px 0;letter-spacing:-.055em}h2{margin-top:0}.grid{display:grid;grid-template-columns:2fr 1fr;gap:16px;margin:24px 0}section,aside{background:#14202b;border:1px solid #344954;border-radius:12px;padding:22px}button,select{background:#1b3039;color:inherit;border:1px solid #587477;border-radius:6px;padding:8px 12px;font:inherit}button{cursor:pointer}button[aria-pressed=true],.loop{background:#305c50}.runs{display:flex;gap:7px;flex-wrap:wrap;margin:20px 0}.runs span{padding:10px;border-radius:5px;border:1px solid #587477}table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:7px;border-bottom:1px solid #344954}@media(max-width:720px){.grid{grid-template-columns:1fr}}
+</style>
+<header><strong>ACE MUSIC / MODEL ATLAS</strong><a href="https://huggingface.co/ACE-Music/ACE-Music-V1-Flash">공식 모델 카드 ↗</a></header>
+<main><small>TEXT TO MUSIC · LOCAL STREAMING</small><h1>ACE Music V1 Flash</h1><p>프롬프트와 선택 가사에서 최대 10분의 48 kHz 스테레오 음악을 생성합니다. 공식 모델 카드는 30개 가창 언어를 명시합니다.</p>
+<div class="grid"><section><h2>같은 층을 여러 번 실행하는 구조</h2><p>Qwen3.5 2B 기반의 물리적 24개 층을 앞·중간·뒤 8개씩으로 나눕니다. 반복 횟수를 바꿔 토큰당 실행 층 수를 확인하세요.</p>
+<div id="passes" role="group" aria-label="중간 블록 실행 횟수"><button data-pass="1" aria-pressed="false">1회</button> <button data-pass="2" aria-pressed="true">2회 · 기본</button> <button data-pass="3" aria-pressed="false">3회</button></div><div id="runs" class="runs" aria-label="실행 순서"></div><output id="depth" aria-live="polite"></output></section>
+<aside><h2>음악 생성 흐름</h2><ol><li>언어 모델이 계획, 선택 ABC 악보, 초당 25개의 음악 토큰을 생성합니다.</li><li>선택 DSpark는 다음 토큰 후보를 제안합니다.</li><li>2B DiT와 합성곱 디코더가 30.72초 창 단위로 오디오를 생성합니다.</li></ol></aside></div>
+<div class="grid"><section><h2>가중치 구성</h2><label for="weights">언어 모델 형식 </label><select id="weights"><option value="3.9">BF16</option><option value="2.6">INT8</option><option value="1.9">INT4</option><option value="2.6">FP8</option><option value="2.6">MXFP8</option><option value="1.1">MLX 4bit</option><option value="2.1">MLX 8bit</option></select>
+<p><label><input id="draft" type="checkbox"> DSpark 가중치 포함</label></p><output id="size" aria-live="polite"></output><p>선택한 LM 한 종류에 공통 DiT 5.9 GB와 디코더 0.8 GB를 더합니다. DSpark는 3.1 GB입니다. 이 합계는 모델 카드의 근사 파일 크기입니다. 런타임 메모리는 실행 환경에 따라 달라집니다.</p></section>
+<section><h2>공개 평가</h2><table><thead><tr><th>WildSongBench</th><th>Flash</th></tr></thead><tbody><tr><td>종합 지수</td><td>83.28</td></tr><tr><td>SongBench 평균</td><td>6.582</td></tr><tr><td>Q3O</td><td>4.791</td></tr></tbody></table><p>개발팀 발표 수치입니다. RTX 5090에서 첫 오디오까지 4.4초를 보고했습니다. 이 사이트에서는 추론 성능을 직접 측정하지 않았습니다.</p></section></div>
+</main><footer>가중치 배포 조건은 공식 모델 카드의 ACE Music V1 Flash Community License를 확인하세요. <a href="https://github.com/ACE-Music/ACE-Music-V1-Flash">공식 실행 코드 ↗</a></footer>
+<script>
+const buttons = document.querySelectorAll('[data-pass]');
+function showDepth(passes) {
+  const blocks = ['앞 8층', ...Array.from({length: passes}, (_, i) => '중간 8층 · ' + (i + 1) + '회차'), '뒤 8층'];
+  document.querySelector('#runs').replaceChildren(...blocks.map((label, index) => {
+    const block = document.createElement('span');
+    block.textContent = label;
+    block.classList.toggle('loop', index > 0 && index < blocks.length - 1);
+    return block;
+  }));
+  document.querySelector('#depth').textContent = '토큰당 ' + (16 + passes * 8) + '층 실행 · 물리적 층 24개';
+  buttons.forEach(button => button.setAttribute('aria-pressed', String(Number(button.dataset.pass) === passes)));
+}
+buttons.forEach(button => button.onclick = () => showDepth(Number(button.dataset.pass)));
+const weights = document.querySelector('#weights');
+const draft = document.querySelector('#draft');
+function showSize() {
+  document.querySelector('#size').textContent = '가중치 합계 약 ' + (Number(weights.value) + 5.9 + 0.8 + (draft.checked ? 3.1 : 0)).toFixed(1) + ' GB';
+}
+weights.onchange = draft.onchange = showSize;
+showDepth(2);
+showSize();
+</script></html>
